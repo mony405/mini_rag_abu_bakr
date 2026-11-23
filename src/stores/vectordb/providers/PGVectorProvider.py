@@ -51,7 +51,7 @@ class PGVectorProvider(VectorDBInterface):
 
         return record
     
-    async def list_all_collections(self) -> List:
+    async def list_all_collection(self) -> List:
         records = []
         async with self.db_client() as session:
             async with session.begin():

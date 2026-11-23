@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
     )
     # 
     llm_provider_factory = LLMProviderFactory(settings) # openai
-    vectordb_provider_factory = VectorDBProviderFactory(settings) #qdrant
+    vectordb_provider_factory = VectorDBProviderFactory(config=settings,db_client=app.state.db_client) #qdrant
     # generation_client 
     app.state.generation_client = llm_provider_factory.create(provider=settings.GENERATION_BACKEND)
     app.state.generation_client.set_generation_model(model_id= settings.GENERATION_MODEL_ID)
@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI):
     app.state.vectordb_client = vectordb_provider_factory.create(
         provider=settings.VECTOR_DB_BACKEND
     )
-    app.state.vectordb_client.connect()
+    await app.state.vectordb_client.connect()
     app.state.template_parser = TemplateParser(
         language=settings.PRIMARY_LANG,
         default_language=settings.DEFAULT_LANG,
@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI):
 
     # Shutdown
     app.state.db_engine.dispose()
-    app.state.vectordb_client.disconnect()
+    await app.state.vectordb_client.disconnect()
     
 app = FastAPI(lifespan=lifespan)
 app.include_router(base.base_router)

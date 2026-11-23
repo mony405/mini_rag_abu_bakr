@@ -12,7 +12,7 @@ from src.models.ChunkModel import ChunkModel
 from src.models.db_schemes import DataChunk, Asset
 from src.models.AssetModel import AssetModel
 from src.models.enums.AssetTypeEnum import AssetTypeEnum
-
+from src.controllers import NLPController
 logger = logging.getLogger('uvicorn.error')
 
 
@@ -96,6 +96,13 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
     project = await project_model.get_project_or_create_one(
         project_id=project_id
     )
+    
+    nlp_controller = NLPController(
+            vectordb_client=request.app.state.vectordb_client,
+            generation_client=request.app.state.generation_client,
+            embedding_client=request.app.state.embedding_client,
+            template_parser=request.app.state.template_parser,
+        )
 
     asset_model = await AssetModel.create_instance(
                 db_client=request.app.state.db_client
@@ -149,8 +156,13 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
                         db_client=request.app.state.db_client
                     )
 
+    
 
     if do_reset == 1:
+        # delete associated vectors collection
+        collection_name = nlp_controller.create_collection_name(project_id=project.project_id)
+        _ = await request.app.vectordb_client.delete_collection(collection_name=collection_name)
+        # delete associated chunks 
         _ = await chunk_model.delete_chunks_by_project_id(
             project_id=project_id
         )

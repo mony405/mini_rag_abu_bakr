@@ -164,7 +164,7 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
         _ = await request.app.vectordb_client.delete_collection(collection_name=collection_name)
         # delete associated chunks 
         _ = await chunk_model.delete_chunks_by_project_id(
-            project_id=project_id
+            project_id=project.project_id
         )
 
     no_records = 0

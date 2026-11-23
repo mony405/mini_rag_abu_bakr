@@ -45,6 +45,6 @@ class AssetModel(BaseDataModel):
                 Asset.asset_name == asset_name
             )
             
-            result = await session.excute(stmt)
+            result = await session.execute(stmt)
             record = result.scalar_one_or_none()
         return record

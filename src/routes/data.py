@@ -13,6 +13,7 @@ from src.models.db_schemes import DataChunk, Asset
 from src.models.AssetModel import AssetModel
 from src.models.enums.AssetTypeEnum import AssetTypeEnum
 from src.controllers import NLPController
+
 logger = logging.getLogger('uvicorn.error')
 
 
@@ -43,7 +44,6 @@ async def upload_data(request: Request, project_id: int,file:UploadFile,
                 "signal": result_signal
             }
         )
-    # project_dir_path  = ProjectController().get_project_path(project_id=project_id)
 
     file_path, file_id = data_controller.generate_unique_filepath(
         orig_file_name=file.filename,
@@ -161,7 +161,7 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
     if do_reset == 1:
         # delete associated vectors collection
         collection_name = nlp_controller.create_collection_name(project_id=project.project_id)
-        _ = await request.app.vectordb_client.delete_collection(collection_name=collection_name)
+        _ = await request.app.state.vectordb_client.delete_collection(collection_name=collection_name)
         # delete associated chunks 
         _ = await chunk_model.delete_chunks_by_project_id(
             project_id=project.project_id

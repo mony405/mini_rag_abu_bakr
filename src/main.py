@@ -8,6 +8,7 @@ from src.stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
 from src.stores.llm.templates.template_parser import TemplateParser
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
@@ -19,8 +20,8 @@ async def lifespan(app: FastAPI):
         app.state.db_engine,class_=AsyncSession, expire_on_commit=False
     )
     # 
-    llm_provider_factory = LLMProviderFactory(settings) # openai
-    vectordb_provider_factory = VectorDBProviderFactory(config=settings,db_client=app.state.db_client) #qdrant
+    llm_provider_factory = LLMProviderFactory(settings) 
+    vectordb_provider_factory = VectorDBProviderFactory(config=settings,db_client=app.state.db_client) 
     # generation_client 
     app.state.generation_client = llm_provider_factory.create(provider=settings.GENERATION_BACKEND)
     app.state.generation_client.set_generation_model(model_id= settings.GENERATION_MODEL_ID)
@@ -42,7 +43,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    app.state.db_engine.dispose()
+    await app.state.db_engine.dispose()
     await app.state.vectordb_client.disconnect()
     
 app = FastAPI(lifespan=lifespan)

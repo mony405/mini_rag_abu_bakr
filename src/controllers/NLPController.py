@@ -64,7 +64,7 @@ class NLPController(BaseController):
 
         # 2 get text embedding vector
         vectors = self.embedding_client.embed_text(text,
-                                                 document_type=DocumentTypeEnum.DOCUMENT.QUERY.value)
+                                                 document_type=DocumentTypeEnum.QUERY.value)
         if not vectors or len(vectors) == 0:
             return False
         
@@ -77,7 +77,7 @@ class NLPController(BaseController):
         # 3 do semantic search
         results = await self.vectordb_client.search_by_vector(
             collection_name=collection_name,
-            vector=vectors,
+            vector=query_vector,
             limit=limit)
         
         if not results:
@@ -85,11 +85,11 @@ class NLPController(BaseController):
         
         return results
     
-    def answer_rag_question(self, project: Project, query:str, limit: int = 10):
+    async def answer_rag_question(self, project: Project, query:str, limit: int = 10):
         answer, full_prompt, chat_history = None, None, None
         
         # step1 : retrieve related documents
-        retrieved_documents = self.search_vector_db_collection(
+        retrieved_documents = await self.search_vector_db_collection(
             project=project,
             text=query,
             limit=limit

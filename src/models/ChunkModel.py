@@ -45,7 +45,7 @@ class ChunkModel(BaseDataModel):
     async def delete_chunks_by_project_id(self, project_id: ObjectId):
             async with self.db_client() as session:
                 stmt = delete(DataChunk).where(DataChunk.chunk_project_id == project_id)
-                result = await session.excute(stmt)
+                result = await session.execute(stmt)
                 await session.commit()
             return result.rowcount
 

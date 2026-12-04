@@ -20,7 +20,7 @@ class TemplateParser:
             self.language = self.default_language
             
         
-    def get(self,group: str, key: str, vars: dict={}):
+    def  get(self,group: str, key: str, vars: dict={}):
         if not group or not key :
             return None
         

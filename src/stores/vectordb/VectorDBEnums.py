@@ -22,5 +22,5 @@ class PgVectorDistanceMethodEnums(Enum):
     DOT = "vector_l2_ops"
 
 class PgVectorIndexTypeEnums(Enum):
-    HNSW = "hnsw"
-    IVFFLAT = "ivfflat"
+    HNSW = "hnsw" # A graph-based index designed for fast approximate nearest-neighbor search.
+    IVFFLAT = "ivfflat" # Divides vectors into clusters and searches selected clusters.

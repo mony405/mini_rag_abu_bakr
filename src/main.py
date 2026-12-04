@@ -24,16 +24,22 @@ async def lifespan(app: FastAPI):
     vectordb_provider_factory = VectorDBProviderFactory(config=settings,db_client=app.state.db_client) 
     # generation_client 
     app.state.generation_client = llm_provider_factory.create(provider=settings.GENERATION_BACKEND)
+    if app.state.generation_client is None:
+        raise ValueError(f"Unsupported GENERATION_BACKEND: {settings.GENERATION_BACKEND}")
     app.state.generation_client.set_generation_model(model_id= settings.GENERATION_MODEL_ID)
     
     # embedding_client 
     app.state.embedding_client = llm_provider_factory.create(provider=settings.EMBEDDING_BACKEND)
+    if app.state.embedding_client is None:
+        raise ValueError(f"Unsupported EMBEDDING_BACKEND: {settings.EMBEDDING_BACKEND}")
     app.state.embedding_client.set_embedding_model(model_id= settings.EMBEDDING_MODEL_ID,
                                                     embedding_size=settings.EMBEDDING_MODEL_SIZE)
     # vector db client
     app.state.vectordb_client = vectordb_provider_factory.create(
         provider=settings.VECTOR_DB_BACKEND
     )
+    if app.state.vectordb_client is None:
+        raise ValueError(f"Unsupported VECTOR_DB_BACKEND: {settings.VECTOR_DB_BACKEND}")
     await app.state.vectordb_client.connect()
     app.state.template_parser = TemplateParser(
         language=settings.PRIMARY_LANG,

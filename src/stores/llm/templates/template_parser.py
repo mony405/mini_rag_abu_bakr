@@ -11,6 +11,7 @@ class TemplateParser:
     def set_language(self, language: str):
         if not language:
             self.language = self.default_language
+            return
         
         language_path = os.path.join(self.current_path, "locales", language)
         if os.path.exists(language_path):
@@ -28,7 +29,8 @@ class TemplateParser:
         targeted_language = self.language
         
         if not os.path.exists(group_path):
-            group_path = os.path.join(self.current_path, "locales", self.language, f"{group}.py")
+            # fall back to the default language
+            group_path = os.path.join(self.current_path, "locales", self.default_language, f"{group}.py")
             targeted_language = self.default_language
         
         if not os.path.exists(group_path):

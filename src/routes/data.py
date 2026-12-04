@@ -75,10 +75,13 @@ async def upload_data(request: Request, project_id: int,file:UploadFile,
 
     asset_record = await asset_model.create_asset(asset=asset_resource)
 
+    # the /process endpoint looks the asset up by its name (asset_name),
+    # so `file_id` must be the stored file name, not the numeric asset_id
     return JSONResponse(
     content={
         "signal": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
-        "file_id": str(asset_record.asset_id),
+        "file_id": asset_record.asset_name,
+        "asset_id": asset_record.asset_id,
     }
 )
 
@@ -185,12 +188,10 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
         )
 
         if file_chunks is None or len(file_chunks) == 0:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={
-                    "signal": ResponseSignal.PROCESSING_FAILED.value
-                }
-            )
+            # e.g. an empty file: skip it instead of aborting the whole request
+            # (chunks of previously processed files are already committed)
+            logger.error(f"No chunks were extracted from file : {file_id}")
+            continue
 
 
         file_chunks_records = [
@@ -208,6 +209,14 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
 
         no_records += await chunk_model.insert_many_chunks(chunks=file_chunks_records)
         no_files += 1
+
+    if no_files == 0:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={
+                "signal": ResponseSignal.PROCESSING_FAILED.value
+            }
+        )
 
     return JSONResponse(
         content={

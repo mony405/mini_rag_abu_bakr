@@ -5,6 +5,7 @@ from src.models.ChunkModel import ChunkModel
 from .schemas.nlp import PushRequest, SearchRequest
 from src.controllers import NLPController
 from src.models import ResponseSignal
+from src.stores.llm.LLMErrors import LLMProviderError
 from tqdm.auto import tqdm
 import logging
 
@@ -78,11 +79,20 @@ async def index_project(request: Request, project_id: int, push_request: PushReq
         chunks_ids = [chunk.chunk_id for chunk in page_chunks]
         idx += len(page_chunks)
         # 
-        is_inserted = await nlp_controller.index_into_vector_db(
-            project=project,
-            chunks=page_chunks,
-            chunks_ids=chunks_ids
-        )
+        try:
+            is_inserted = await nlp_controller.index_into_vector_db(
+                project=project,
+                chunks=page_chunks,
+                chunks_ids=chunks_ids
+            )
+        except LLMProviderError as e:
+            return JSONResponse(
+                status_code=e.status_code,
+                content={
+                    "signal": ResponseSignal.INSERT_INTO_VECTORDB_ERROR.value,
+                    "error": e.message,
+                }
+            )
         
         if not is_inserted:
             return JSONResponse(
@@ -122,11 +132,19 @@ async def get_project_info(request: Request, project_id: int):
         template_parser=request.app.state.template_parser,
     )
     collection_info = await nlp_controller.get_vector_db_collection_info(project=project)
+
+    if collection_info is None:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={
+                "signal": ResponseSignal.VECTORDB_COLLECTION_NOT_FOUND.value
+            }
+        )
     
     return JSONResponse(
         content={
-            "signal": ResponseSignal.INSERT_INTO_VECTORDB_SUCCESS.value,
-            "inserted_items_count":collection_info
+            "signal": ResponseSignal.VECTORDB_COLLECTION_RETRIEVED.value,
+            "collection_info": collection_info
         }
         )
     
@@ -149,9 +167,18 @@ async def search_index(request: Request, project_id: int, search_request: Search
         template_parser=request.app.state.template_parser
     )
     
-    results = await nlp_controller.search_vector_db_collection(project=project,
-                                                         text=search_request.text,
-                                                         limit=search_request.limit)
+    try:
+        results = await nlp_controller.search_vector_db_collection(project=project,
+                                                             text=search_request.text,
+                                                             limit=search_request.limit)
+    except LLMProviderError as e:
+        return JSONResponse(
+            status_code=e.status_code,
+            content={
+                "signal": ResponseSignal.VECTORDB_SEARCH_ERROR.value,
+                "error": e.message,
+            }
+        )
     
     if not results:
         return JSONResponse(
@@ -187,11 +214,20 @@ async def answer_rag(request: Request, project_id: int, search_request: SearchRe
         template_parser=request.app.state.template_parser,
     )
 
-    answer, full_prompt, chat_history = await nlp_controller.answer_rag_question(
-        project=project,
-        query=search_request.text,
-        limit=search_request.limit,
-    )
+    try:
+        answer, full_prompt, chat_history = await nlp_controller.answer_rag_question(
+            project=project,
+            query=search_request.text,
+            limit=search_request.limit,
+        )
+    except LLMProviderError as e:
+        return JSONResponse(
+            status_code=e.status_code,
+            content={
+                "signal": ResponseSignal.RAG_ANSWER_ERROR.value,
+                "error": e.message,
+            }
+        )
 
     if not answer:
         return JSONResponse(

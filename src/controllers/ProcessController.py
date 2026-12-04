@@ -96,7 +96,9 @@ class ProcessController(BaseController):
 
                 current_chunk = ""
 
-        if len(current_chunk) >= 0:
+        # only keep the last chunk if it has content (">= 0" was always true and
+        # stored an empty chunk, which later breaks the embedding API call)
+        if len(current_chunk.strip()) > 0:
             chunks.append(Document(
                 page_content=current_chunk.strip(),
                 metadata={}

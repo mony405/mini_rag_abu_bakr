@@ -40,10 +40,12 @@ class QdrantDBProvider(VectorDBInterface):
     
     
     async def get_collection_info(self, collection_name: str) ->dict:
+        if not await self.is_collection_existed(collection_name):
+            return None
         return self.client.get_collection(collection_name=collection_name)
     
     async def delete_collection(self, collection_name: str):
-        if self.is_collection_existed(collection_name):
+        if await self.is_collection_existed(collection_name):
             self.logger.info(f"Deleting collection: {collection_name}")
             return self.client.delete_collection(collection_name=collection_name)
         
@@ -52,9 +54,9 @@ class QdrantDBProvider(VectorDBInterface):
                           embedding_size: int,
                           do_reset: bool= False):
         if do_reset:
-            _ = self.delete_collection(collection_name)
+            _ = await self.delete_collection(collection_name)
         
-        if not self.is_collection_existed(collection_name):
+        if not await self.is_collection_existed(collection_name):
             self.logger.info(f"Creating new Qdrant collection : {collection_name}")
             _ = self.client.create_collection(
                 collection_name=collection_name,
@@ -72,20 +74,24 @@ class QdrantDBProvider(VectorDBInterface):
     async def insert_one(self, collection_name: str, text: str,
                    vector: list, metadata: dict=None,record_id: str=None):
         
-        if not self.is_collection_existed(collection_name):
+        if not await self.is_collection_existed(collection_name):
             self.logger.error(f"Can not insert new record to non-existed collection : {collection_name}")
+            return False
         try:  
-            _ = self.client.upload_records(
+            # upload_records() was removed from qdrant-client; upsert() with a
+            # PointStruct is the supported API (same as insert_many below)
+            _ = self.client.upsert(
                 collection_name=collection_name,
-                records=[
-                    models.Record(
-                        id=[record_id],
+                points=[
+                    models.PointStruct(
+                        id=record_id,
                         vector=vector,
                         payload={
                             "text":text, "metadata": metadata
                         }
                     )
-                ]
+                ],
+                wait=True,
             )
         except Exception as e:
             self.logger.error(f"Error while inserting batch: {e}")
@@ -116,7 +122,7 @@ class QdrantDBProvider(VectorDBInterface):
                 "Texts, vectors, metadata, and record IDs must have equal lengths"
             )
 
-        if not self.is_collection_existed(collection_name):
+        if not await self.is_collection_existed(collection_name):
             raise ValueError(f"Collection does not exist: {collection_name}")
 
         for i in range(0, len(texts), batch_size):
@@ -146,6 +152,9 @@ class QdrantDBProvider(VectorDBInterface):
                 
                 
     async def search_by_vector(self, collection_name: str, vector: list, limit: int = 5):
+        if not await self.is_collection_existed(collection_name):
+            self.logger.error(f"Can not search for records in a non-existed collection: {collection_name}")
+            return None
         results = self.client.query_points(
             collection_name=collection_name,
             query=vector,

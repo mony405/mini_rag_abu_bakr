@@ -56,12 +56,19 @@ class PGVectorProvider(VectorDBInterface):
         async with self.db_client() as session:
             async with session.begin():
                 list_tbl = sql_text('SELECT tablename FROM pg_tables WHERE tablename LIKE :prefix')
-                results = await session.execute(list_tbl, {"prefix": self.pgvector_table_prefix})
+                results = await session.execute(list_tbl, {"prefix": "collection_%"})
                 records = results.scalars().all()
         
         return records
     
     async def get_collection_info(self, collection_name: str) -> dict:
+        # the collection (table) is only created on the first push, so we must
+        # check it exists before running COUNT(*) on it, otherwise postgres raises
+        # UndefinedTableError and the endpoint returns 500
+        is_collection_existed = await self.is_collection_existed(collection_name=collection_name)
+        if not is_collection_existed:
+            return None
+
         async with self.db_client() as session:
             async with session.begin():
                 
@@ -199,6 +206,11 @@ class PGVectorProvider(VectorDBInterface):
         
         async with self.db_client() as session:
             async with session.begin():
+                # remove any previous vector of this chunk so re-indexing does not duplicate it
+                delete_sql = sql_text(f'DELETE FROM {collection_name} '
+                                      f'WHERE {PgVectorTableSchemeEnums.CHUNK_ID.value} = :chunk_id')
+                await session.execute(delete_sql, {'chunk_id': record_id})
+
                 insert_sql = sql_text(f'INSERT INTO {collection_name} '
                                       f'({PgVectorTableSchemeEnums.TEXT.value}, {PgVectorTableSchemeEnums.VECTOR.value}, {PgVectorTableSchemeEnums.METADATA.value}, {PgVectorTableSchemeEnums.CHUNK_ID.value}) '
                                       'VALUES (:text, :vector, :metadata, :chunk_id)'
@@ -254,6 +266,12 @@ class PGVectorProvider(VectorDBInterface):
                             'chunk_id': _record_id
                         })
                     
+                    # remove previous vectors of these chunks (same transaction) so that
+                    # pushing the same chunks again replaces them instead of duplicating them
+                    batch_delete_sql = sql_text(f'DELETE FROM {collection_name} '
+                                                f'WHERE {PgVectorTableSchemeEnums.CHUNK_ID.value} = ANY(:chunk_ids)')
+                    await session.execute(batch_delete_sql, {'chunk_ids': list(batch_record_ids)})
+
                     batch_insert_sql = sql_text(f'INSERT INTO {collection_name} '
                                     f'({PgVectorTableSchemeEnums.TEXT.value}, '
                                     f'{PgVectorTableSchemeEnums.VECTOR.value}, '

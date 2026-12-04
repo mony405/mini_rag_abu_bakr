@@ -1,6 +1,12 @@
 from ..LLMInterface import LLMInterface
 from ..LLMEnums import OpenAIEnums
-from openai import OpenAI
+from ..LLMErrors import (
+    LLMAuthenticationError,
+    LLMRateLimitError,
+    LLMUnavailableError,
+    LLMUpstreamError,
+)
+from openai import OpenAI, AuthenticationError, RateLimitError, APIConnectionError, APITimeoutError
 import logging
 import os
 from typing import List, Union
@@ -48,6 +54,16 @@ class OpenAIProvider(LLMInterface):
         self.embedding_model_id = model_id
         self.embedding_size = embedding_size
     
+    def _raise_mapped_error(self, operation: str, exc: Exception):
+        self.logger.error(f"OpenAI {operation} error ({type(exc).__name__}): {exc}")
+        if isinstance(exc, AuthenticationError):
+            raise LLMAuthenticationError(f"OpenAI authentication failed during {operation}") from exc
+        if isinstance(exc, RateLimitError):
+            raise LLMRateLimitError(f"OpenAI rate limit exceeded during {operation}") from exc
+        if isinstance(exc, (APIConnectionError, APITimeoutError)):
+            raise LLMUnavailableError(f"OpenAI service unavailable during {operation}") from exc
+        raise LLMUpstreamError(f"OpenAI {operation} failed") from exc
+
     def generate_text(self, prompt: str, chat_history: list=[],
             max_output_tokens: int=None, temperature: float = None):
         
@@ -68,12 +84,15 @@ class OpenAIProvider(LLMInterface):
             )
         )
         
-        response = self.generation_client.chat.completions.create(
-            model = self.generation_model_id,
-            messages = chat_history,
-            max_completion_tokens = max_output_tokens,
-            temperature = temperature
-        )
+        try:
+            response = self.generation_client.chat.completions.create(
+                model = self.generation_model_id,
+                messages = chat_history,
+                max_completion_tokens = max_output_tokens,
+                temperature = temperature
+            )
+        except Exception as e:
+            self._raise_mapped_error("generation", e)
         
         if not response or not response.choices or len(response.choices) == 0 or not response.choices[0].message:
             self.logger.error("Error while generation text with OpenAI")
@@ -97,10 +116,13 @@ class OpenAIProvider(LLMInterface):
             return None
         
         
-        response = self.embedding_client.embeddings.create(
-            model = self.embedding_model_id,
-            input = text,
-        )
+        try:
+            response = self.embedding_client.embeddings.create(
+                model = self.embedding_model_id,
+                input = text,
+            )
+        except Exception as e:
+            self._raise_mapped_error("embedding", e)
         
         if not response or not response.data or len(response.data) == 0 or not response.data[0].embedding:
             self.logger.error("Error while embedding text with OpenAI")

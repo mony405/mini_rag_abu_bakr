@@ -1,6 +1,19 @@
 from ..LLMInterface import LLMInterface
 from ..LLMEnums import CoHereEnums, DocumentTypeEnum
+from ..LLMErrors import (
+    LLMAuthenticationError,
+    LLMRateLimitError,
+    LLMUnavailableError,
+    LLMUpstreamError,
+)
 import cohere
+from cohere.errors import (
+    UnauthorizedError,
+    TooManyRequestsError,
+    ServiceUnavailableError,
+    GatewayTimeoutError,
+)
+import httpx
 import logging
 from typing import List, Union
 class CoHereProvider(LLMInterface):
@@ -36,6 +49,16 @@ class CoHereProvider(LLMInterface):
     def process_text(self, text: str):
         return text[:self.default_input_max_characters].strip()
 
+    def _raise_mapped_error(self, operation: str, exc: Exception):
+        self.logger.error(f"CoHere {operation} error ({type(exc).__name__}): {exc}")
+        if isinstance(exc, UnauthorizedError):
+            raise LLMAuthenticationError(f"CoHere authentication failed during {operation}") from exc
+        if isinstance(exc, TooManyRequestsError):
+            raise LLMRateLimitError(f"CoHere rate limit exceeded during {operation}") from exc
+        if isinstance(exc, (ServiceUnavailableError, GatewayTimeoutError, httpx.ConnectError, httpx.TimeoutException)):
+            raise LLMUnavailableError(f"CoHere service unavailable during {operation}") from exc
+        raise LLMUpstreamError(f"CoHere {operation} failed") from exc
+
     def generate_text(self, prompt: str, chat_history: list=[], max_output_tokens: int=None,
                             temperature: float = None):
 
@@ -50,13 +73,16 @@ class CoHereProvider(LLMInterface):
         max_output_tokens = max_output_tokens if max_output_tokens else self.default_generation_max_output_tokens
         temperature = temperature if temperature else self.default_generation_temperature
 
-        response = self.client.chat(
-            model = self.generation_model_id,
-            chat_history = chat_history,
-            message = self.process_text(prompt),
-            temperature = temperature,
-            max_tokens = max_output_tokens
-        )
+        try:
+            response = self.client.chat(
+                model = self.generation_model_id,
+                chat_history = chat_history,
+                message = prompt,
+                temperature = temperature,
+                max_tokens = max_output_tokens
+            )
+        except Exception as e:
+            self._raise_mapped_error("generation", e)
 
         if not response or not response.text:
             self.logger.error("Error while generating text with CoHere")
@@ -76,16 +102,21 @@ class CoHereProvider(LLMInterface):
             self.logger.error("Embedding model for CoHere was not set")
             return None
         
-        input_type = CoHereEnums.DOCUMENT
-        if document_type == DocumentTypeEnum.QUERY:
-            input_type = CoHereEnums.QUERY
+        input_type = CoHereEnums.DOCUMENT.value
+        # NLPController passes the enum *value* (a string), so compare against .value;
+        # comparing a str with an Enum member is always False
+        if document_type == DocumentTypeEnum.QUERY.value:
+            input_type = CoHereEnums.QUERY.value
 
-        response = self.client.embed(
-            model = self.embedding_model_id,
-            texts = [self.process_text(t) for t in text ],
-            input_type = input_type,
-            embedding_types=['float'],
-        )
+        try:
+            response = self.client.embed(
+                model = self.embedding_model_id,
+                texts = [self.process_text(t) for t in text ],
+                input_type = input_type,
+                embedding_types=['float'],
+            )
+        except Exception as e:
+            self._raise_mapped_error("embedding", e)
 
         if not response or not response.embeddings or not response.embeddings.float:
             self.logger.error("Error while embedding text with CoHere")

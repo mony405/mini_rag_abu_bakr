@@ -22,6 +22,7 @@ async def lifespan(app: FastAPI):
     # 
     llm_provider_factory = LLMProviderFactory(settings) 
     vectordb_provider_factory = VectorDBProviderFactory(config=settings,db_client=app.state.db_client) 
+    
     # generation_client 
     app.state.generation_client = llm_provider_factory.create(provider=settings.GENERATION_BACKEND)
     if app.state.generation_client is None:
@@ -51,7 +52,8 @@ async def lifespan(app: FastAPI):
     # Shutdown
     await app.state.db_engine.dispose()
     await app.state.vectordb_client.disconnect()
-    
+
+# register routers
 app = FastAPI(lifespan=lifespan)
 app.include_router(base.base_router)
 app.include_router(data.data_router)

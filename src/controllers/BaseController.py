@@ -1,4 +1,4 @@
-from src.helpers.config import get_settings, Settings
+from src.helpers.config import get_settings
 import os
 import random
 import string
@@ -6,14 +6,14 @@ import string
 class BaseController:
     def __init__(self):
         self.app_settings = get_settings()
-        
+        # stores the path to my src dir
         self.base_dir = os.path.dirname(os.path.dirname(__file__))
-        # Where uploaded files should live.
+        # uploaded pdf or files
         self.file_dir = os.path.join(
             self.base_dir,
             "assets/files"
         )
-        
+        # Local database storage
         self.database_dir = os.path.join(
             self.base_dir,
             "assets/database"

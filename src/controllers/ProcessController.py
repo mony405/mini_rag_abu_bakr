@@ -2,8 +2,6 @@ from .BaseController import BaseController
 from .ProjectController import ProjectController
 import os
 from langchain_community.document_loaders import TextLoader,PyMuPDFLoader
-from fastapi import UploadFile
-from src.models import ResponseSignal
 from src.models import ProcessingEnum
 from dataclasses import dataclass
 from typing import List
@@ -39,7 +37,7 @@ class ProcessController(BaseController):
             return TextLoader(file_path, encoding="utf-8")
 
         if file_ext == ProcessingEnum.PDF.value:
-                        return PyMuPDFLoader(file_path)
+            return PyMuPDFLoader(file_path)
 
         return None
 
@@ -51,8 +49,7 @@ class ProcessController(BaseController):
 
         return None
 
-    def process_file_content(self, file_content: list,file_id: str,chunk_size: int=100,overlap_size: int=20):
-
+    def process_file_content(self, file_content: list,chunk_size: int=100):
 
         file_content_texts = [
             rec.page_content
@@ -63,11 +60,7 @@ class ProcessController(BaseController):
             rec.metadata
             for rec in file_content
         ]
-
-        # chunks = text_splitter.create_documents(
-        #     file_content_texts,
-        #     metadatas=file_content_metadata
-        # )
+        
         chunks = self.process_simpler_splitter(
             texts=file_content_texts,
             metadatas=file_content_metadata,
@@ -76,7 +69,7 @@ class ProcessController(BaseController):
 
         return chunks
     
-    def process_simpler_splitter(self, texts: List[str], metadatas: List[dict], chunk_size: int, splitter_tag: str="\n"):
+    def process_simpler_splitter(self, texts: List[str], chunk_size: int, splitter_tag: str="\n"):
         
         full_text = " ".join(texts)
 

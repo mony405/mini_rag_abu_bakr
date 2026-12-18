@@ -10,7 +10,7 @@ class DataController(BaseController):
         super().__init__()
         self.size_scale = 1048576 # 1024 × 1024 ,convert mb to bytes
         
-    # check if the file typr and size are allowed
+    # check if the file type and size are allowed
     def validate_uploaded_file(self, file:UploadFile):
         print("FILE TYPE:", file.content_type)
         print("ALLOWED TYPES:", self.app_settings.FILE_ALLOWED_TYPES)

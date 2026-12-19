@@ -49,21 +49,27 @@ class ProcessController(BaseController):
 
         return None
 
-    def process_file_content(self, file_content: list,chunk_size: int=100):
+    def process_file_content(self, file_content: list,
+                            chunk_size: int=100):
 
         file_content_texts = [
             rec.page_content
             for rec in file_content
         ]
 
-        file_content_metadata = [
-            rec.metadata
-            for rec in file_content
-        ]
-        
+        # file_content_metadata = [
+        #     rec.metadata
+        #     for rec in file_content
+        # ]
+
+        # chunks = text_splitter.create_documents(
+        #     file_content_texts,
+        #     metadatas=file_content_metadata
+        # )
+
         chunks = self.process_simpler_splitter(
             texts=file_content_texts,
-            metadatas=file_content_metadata,
+            # metadatas=file_content_metadata,
             chunk_size=chunk_size,
         )
 
@@ -89,9 +95,7 @@ class ProcessController(BaseController):
 
                 current_chunk = ""
 
-        # only keep the last chunk if it has content (">= 0" was always true and
-        # stored an empty chunk, which later breaks the embedding API call)
-        if len(current_chunk.strip()) > 0:
+        if len(current_chunk) >= 0:
             chunks.append(Document(
                 page_content=current_chunk.strip(),
                 metadata={}

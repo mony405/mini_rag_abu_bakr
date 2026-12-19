@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     APP_NAME: str
     APP_VERSION: str
     # File upload restrications
-    FILE_ALLOWED_TYPES: list
+    FILE_ALLOWED_TYPES: list[str]
     FILE_MAX_SIZE: int
     FILE_DEFAULT_CHUNK_SIZE: int
     # Postgres coneection scredentials

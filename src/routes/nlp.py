@@ -83,7 +83,8 @@ async def index_project(request: Request, project_id: int, push_request: PushReq
             is_inserted = await nlp_controller.index_into_vector_db(
                 project=project,
                 chunks=page_chunks,
-                chunks_ids=chunks_ids
+                chunks_ids=chunks_ids,
+                # 
             )
         except LLMProviderError as e:
             return JSONResponse(
